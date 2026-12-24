@@ -21,6 +21,8 @@ import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.inputmethod.CorrectionInfo;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.SurroundingText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -449,6 +451,19 @@ public final class InputLogic {
                     newSelStart, newSelEnd, false /* shouldFinishComposition */);
         }
 
+        // Editors do not expose tap coordinates. Only approximate a tap from a large,
+        // unexpected collapsed-cursor jump; never snap a tracked key/trackpad movement.
+        if (settingsValues.mPersonalCursorSnap && !expectCursorMove
+                && !hasOrHadSelection && oldSelStart >= 0 && newSelStart >= 0
+                && Math.abs(moveAmount) >= 3
+                && composingSpanStart < 0 && composingSpanEnd < 0
+                && !mWordComposer.isComposingWord()
+                && settingsValues.mInputAttributes.mIsGeneralTextInput
+                && !settingsValues.mIncognitoModeEnabled
+                && SystemClock.uptimeMillis() - mLastKeyTime > 500) {
+            maybeSnapCursorToWordEnd(newSelStart);
+        }
+
         // The cursor has been moved : we now accept to perform recapitalization
         mRecapitalizeStatus.enable();
         // We moved the cursor. If we are touching a word, we need to resume suggestion.
@@ -456,6 +471,20 @@ public final class InputLogic {
         // Stop the last recapitalization, if started.
         mRecapitalizeStatus.stop();
         return true;
+    }
+
+    private void maybeSnapCursorToWordEnd(int position) {
+        final InputConnection ic = mLatinIME.getCurrentInputConnection();
+        if (ic == null) return;
+        final SurroundingText surrounding = ic.getSurroundingText(16, 8, 0);
+        if (surrounding == null || surrounding.getOffset() < 0
+                || surrounding.getSelectionStart() != surrounding.getSelectionEnd()
+                || surrounding.getOffset() + surrounding.getSelectionStart() != position) return;
+        final CharSequence text = surrounding.getText();
+        final int delta = PersonalCursorSnap.deltaToWordEnd(text, surrounding.getSelectionStart());
+        if (delta == 0) return;
+        setExpectCursorMove();
+        mConnection.setSelection(position + delta, position + delta);
     }
 
     public boolean moveCursorByAndReturnIfInsideComposingWord(int distance) {

@@ -67,6 +67,7 @@ fun AdvancedSettingsScreen(
             || Settings.readVerticalSpaceSwipe(prefs) == KeyboardActionListener.SwipeAction.SWITCH_LANGUAGE)
             Settings.PREF_LANGUAGE_SWIPE_DISTANCE else null,
         Settings.PREF_TOUCHPAD_SENSITIVITY,
+        Settings.PREF_PERSONAL_CURSOR_SNAP,
         if (Settings.readVerticalSpaceSwipe(prefs) == KeyboardActionListener.SwipeAction.TOUCHPAD_MODE)
             Settings.PREF_TOUCHPAD_EDGE_SCROLL else null,
         Settings.PREF_DELETE_SWIPE,
@@ -142,6 +143,9 @@ fun createAdvancedSettings(context: Context) = listOf(
             range = 2f..18f,
             description = { it.toString() }
         )
+    },
+    Setting(context, Settings.PREF_PERSONAL_CURSOR_SNAP, R.string.personal_cursor_snap, R.string.personal_cursor_snap_summary) {
+        SwitchPreference(it, Defaults.PREF_PERSONAL_CURSOR_SNAP)
     },
     Setting(context, Settings.PREF_TOUCHPAD_SENSITIVITY, R.string.touchpad_sensitivity) {
         SliderPreference(

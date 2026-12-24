@@ -91,7 +91,10 @@
             android:layout_height="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/switch_language"
-            android:padding="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="14dp"
             android:scaleType="fitCenter"
             android:src="@drawable/sym_keyboard_language_switch_lxx" />
 
@@ -106,7 +109,10 @@
             android:layout_height="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/voice"
-            android:padding="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="14dp"
             android:scaleType="fitCenter"
             android:src="@drawable/sym_keyboard_voice_rounded" />
     </LinearLayout>
