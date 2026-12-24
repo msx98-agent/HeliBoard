@@ -89,6 +89,8 @@ android {
         jniLibs {
             // shrinks APK by 3 MB, zipped size unchanged
             useLegacyPackaging = true
+            // Preserve the exact upstream-verified gesture decoder binary.
+            keepDebugSymbols.add("**/libjni_latinimegoogle.so")
         }
     }
 

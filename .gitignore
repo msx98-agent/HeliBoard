@@ -15,3 +15,7 @@ tools/*.txt
 *.patch
 *.diff
 *.sh
+
+# Optional verified third-party files for the personal debug build.
+/app/src/debug/jniLibs/*/libjni_latinimegoogle.so
+/app/src/debug/assets/dicts/main_he.dict
