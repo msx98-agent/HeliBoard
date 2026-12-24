@@ -1264,7 +1264,7 @@ public class LatinIME extends InputMethodService implements
     public void onEvent(@NonNull final Event event) {
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
             if (!mSettings.getCurrent().mShowsVoiceInputKey) return;
-            if (mRichImm.isShortcutImeReady()) {
+            if (!mPersonalVoiceInput.canRecognizeInPlace() && mRichImm.isShortcutImeReady()) {
                 mRichImm.switchToShortcutIme(this);
             } else {
                 mInputLogic.finishInput();

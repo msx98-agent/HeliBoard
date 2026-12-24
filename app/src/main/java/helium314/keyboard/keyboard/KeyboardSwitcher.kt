@@ -301,6 +301,15 @@ class KeyboardSwitcher private constructor() {
         button.tooltipText = button.context.getString(R.string.footer_language_and_ime_picker)
     }
 
+    fun setVoiceIndicator(active: Boolean, processing: Boolean, level: Float) {
+        val button = inputView?.mainKeyboardFrame?.footerVoice ?: return
+        button.setMeter(active, processing, level)
+        val description = if (processing) R.string.personal_voice_processing
+            else if (active) R.string.personal_voice_stop else R.string.voice
+        if (button.contentDescription != button.context.getString(description))
+            button.contentDescription = button.context.getString(description)
+    }
+
     private fun updateFooterVoice(settings: SettingsValues) {
         val button = inputView?.mainKeyboardFrame?.footerVoice ?: return
         button.isEnabled = settings.mShowsVoiceInputKey

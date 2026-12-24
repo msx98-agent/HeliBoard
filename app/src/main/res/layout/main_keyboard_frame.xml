@@ -103,7 +103,7 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
-        <ImageButton
+        <helium314.keyboard.keyboard.VoiceMeterButton
             android:id="@+id/footer_voice"
             android:layout_width="60dp"
             android:layout_height="48dp"

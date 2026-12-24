@@ -1330,4 +1330,6 @@ New dictionary:
     <string name="personal_voice_error">Speech recognition failed. Check the device speech service and language.</string>
     <string name="personal_cursor_snap">Prefer word boundaries</string>
     <string name="personal_cursor_snap_summary">When an editor cursor jumps just inside a word, gently move it to the start or end. Tap again or use the spacebar trackpad for exact placement.</string>
+    <string name="personal_voice_stop">Stop voice input</string>
+    <string name="personal_voice_processing">Transcribing speech</string>
 </resources>

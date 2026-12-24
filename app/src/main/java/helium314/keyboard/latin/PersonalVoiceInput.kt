@@ -4,6 +4,7 @@ package helium314.keyboard.latin
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognitionService
@@ -14,21 +15,42 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.widget.Toast
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.keyboard.KeyboardSwitcher
 
 /** Use the device's speech service when a separate voice IME is not enabled. */
 class PersonalVoiceInput(private val ime: LatinIME) {
     private var recognizer: SpeechRecognizer? = null
     companion object { private const val TAG = "PersonalVoiceInput" }
 
+    private fun findWhisperService(): ComponentName? {
+        // Prefer the optional RMS-enabled offline service over the stock offline app.
+        val packages = listOf("org.woheller69.whisper.personal", "org.woheller69.whisper")
+        val available = ime.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
+        return packages.firstNotNullOfOrNull { pkg ->
+            available.firstOrNull { it.serviceInfo.packageName == pkg &&
+                it.serviceInfo.name == "com.whispertflite.WhisperRecognitionService" && it.serviceInfo.enabled }
+                ?.let { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) }
+        }
+    }
+
+    fun canRecognizeInPlace() = recognizer != null || findWhisperService() != null ||
+        SpeechRecognizer.isRecognitionAvailable(ime) || SpeechRecognizer.isOnDeviceRecognitionAvailable(ime)
+
+    private fun indicator(active: Boolean, processing: Boolean = false, level: Float = 0f) {
+        KeyboardSwitcher.getInstance().setVoiceIndicator(active, processing, level)
+    }
+
     fun toggle() {
         recognizer?.let {
             // Second tap finishes the utterance early.
+            indicator(false, true)
             it.stopListening()
             return
         }
+        val whisperService = findWhisperService()
         val hasDefault = SpeechRecognizer.isRecognitionAvailable(ime)
         val hasOnDevice = SpeechRecognizer.isOnDeviceRecognitionAvailable(ime)
-        if (!hasDefault && !hasOnDevice) {
+        if (whisperService == null && !hasDefault && !hasOnDevice) {
             toast(R.string.personal_voice_no_service)
             return
         }
@@ -47,26 +69,35 @@ class PersonalVoiceInput(private val ime: LatinIME) {
         Log.i(TAG, "Speech service: default=$hasDefault, onDevice=$hasOnDevice, locale=$language, services=$available")
         // True on-device recognition is preferred. The standard provider handles its own
         // network/model policy; requesting offline mode from it can fail even for English.
-        startRecognition(connection, language, onDevice = hasOnDevice,
-            allowDefaultFallback = hasOnDevice && hasDefault)
+        // If Whisper is installed, keep recognition offline and do not fall back to Google.
+        startRecognition(connection, language, onDevice = whisperService == null && hasOnDevice,
+            allowDefaultFallback = whisperService == null && hasOnDevice && hasDefault, component = whisperService)
     }
 
     private fun startRecognition(connection: InputConnection, language: String,
-                                 onDevice: Boolean, allowDefaultFallback: Boolean) {
-        val mode = if (onDevice) "on-device" else "system"
+                                 onDevice: Boolean, allowDefaultFallback: Boolean,
+                                 component: ComponentName? = null) {
+        val mode = if (component != null) "Whisper offline" else if (onDevice) "on-device" else "system"
         try {
-            val speech = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(ime)
+            val speech = if (component != null) SpeechRecognizer.createSpeechRecognizer(ime, component)
+                else if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(ime)
                 else SpeechRecognizer.createSpeechRecognizer(ime)
             recognizer = speech
+            indicator(true)
             var speechStarted = false
             speech.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
-                    if (recognizer === speech) toast(R.string.personal_voice_listening)
+                    if (recognizer === speech) indicator(true)
                 }
                 override fun onBeginningOfSpeech() { speechStarted = true }
-                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onRmsChanged(rmsdB: Float) {
+                    if (recognizer === speech) {
+                        if (rmsdB <= -19f && component != null) indicator(false, true)
+                        else indicator(true, level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
+                    }
+                }
                 override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
+                override fun onEndOfSpeech() { if (recognizer === speech) indicator(false, true) }
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
                 override fun onError(error: Int) {
@@ -102,7 +133,7 @@ class PersonalVoiceInput(private val ime: LatinIME) {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, recognitionLanguage)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                if (onDevice) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                if (onDevice || component != null) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             })
         } catch (e: Exception) {
             close()
@@ -145,6 +176,7 @@ class PersonalVoiceInput(private val ime: LatinIME) {
     }
 
     fun close() {
+        indicator(false)
         val previous = recognizer ?: return
         recognizer = null
         previous.cancel()
