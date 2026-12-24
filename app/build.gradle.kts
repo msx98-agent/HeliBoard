@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "helium314.keyboard"
-        minSdk = 21
+        minSdk = 37
         targetSdk = 37
         versionCode = 4301
         versionName = "4.3-beta2"
@@ -40,7 +40,7 @@ android {
             // and for better performance in case users want to install a debug APK
             isMinifyEnabled = true
             isJniDebuggable = false
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".personal"
         }
         create("runTests") { // build variant for running tests on CI that skips tests known to fail
             isMinifyEnabled = false
@@ -51,7 +51,7 @@ android {
             isMinifyEnabled = false
             isJniDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".personal"
             //isDefault = true // would be nice as default, but breaks unit test handling in Android Studio
         }
 

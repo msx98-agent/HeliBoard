@@ -20,6 +20,8 @@ import android.os.Message;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.CompletionInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InlineSuggestion;
@@ -922,8 +924,19 @@ public class LatinIME extends InputMethodService implements
         if (isInputViewShown()) {
             mKeyboardSwitcher.onWindowShown();
             setNavigationBarColor();
+            final Window imeWindow = getWindow().getWindow();
+            if (imeWindow != null) {
+                final WindowInsetsController controller = imeWindow.getInsetsController();
+                if (controller != null) controller.hide(WindowInsets.Type.captionBar());
+            }
             workaroundForHuaweiStatusBarIssue();
         }
+    }
+
+    @Override
+    public void onCustomImeSwitcherButtonRequestedVisible(boolean visible) {
+        super.onCustomImeSwitcherButtonRequestedVisible(visible);
+        mKeyboardSwitcher.onCustomImeSwitcherRequested(visible);
     }
 
     @Override

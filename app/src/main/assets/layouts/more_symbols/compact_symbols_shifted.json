@@ -1,0 +1,106 @@
+[
+  [
+    {
+      "label": "["
+    },
+    {
+      "label": "]"
+    },
+    {
+      "label": "{"
+    },
+    {
+      "label": "}"
+    },
+    {
+      "label": "#"
+    },
+    {
+      "label": "%"
+    },
+    {
+      "label": "^"
+    },
+    {
+      "label": "*"
+    },
+    {
+      "label": "+"
+    },
+    {
+      "label": "="
+    }
+  ],
+  [
+    {
+      "label": "_"
+    },
+    {
+      "label": "\\"
+    },
+    {
+      "label": "|"
+    },
+    {
+      "label": "~"
+    },
+    {
+      "label": "<"
+    },
+    {
+      "label": ">"
+    },
+    {
+      "$": "layout_direction_selector",
+      "ltr": {
+        "label": "€"
+      },
+      "rtl": {
+        "label": "$"
+      }
+    },
+    {
+      "$": "layout_direction_selector",
+      "ltr": {
+        "label": "£"
+      },
+      "rtl": {
+        "label": "€"
+      }
+    },
+    {
+      "$": "layout_direction_selector",
+      "ltr": {
+        "label": "¥"
+      },
+      "rtl": {
+        "label": "£"
+      }
+    },
+    {
+      "label": "•"
+    }
+  ],
+  [
+    {
+      "label": ".",
+      "width": 0.14
+    },
+    {
+      "label": ",",
+      "width": 0.14
+    },
+    {
+      "label": "?",
+      "width": 0.14
+    },
+    {
+      "label": "!",
+      "width": 0.14
+    },
+    {
+      "label": "'",
+      "width": 0.14
+    }
+  ]
+]

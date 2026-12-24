@@ -37,8 +37,11 @@ object LayoutParser {
     fun parseLayout(layoutType: LayoutType, params: KeyboardParams, context: Context): MutableList<MutableList<KeyData>> {
         if (layoutType == LayoutType.FUNCTIONAL && !params.mId.element.takesFunctionalKeys)
             return mutableListOf(mutableListOf()) // no functional keys
-        val layoutName = if (layoutType == LayoutType.MAIN) params.mId.subtype.mainLayoutName
+        val requestedLayout = if (layoutType == LayoutType.MAIN) params.mId.subtype.mainLayoutName
             else params.mId.subtype.layouts[layoutType] ?: Settings.readDefaultLayoutName(layoutType, context.prefs())
+        val layoutName = if (layoutType == LayoutType.FUNCTIONAL && requestedLayout == "compact_functional"
+            && params.mId.element.isAlphabet && params.mId.subtype.mainLayoutName == "hebrew")
+            "compact_functional_hebrew" else requestedLayout
         return layoutCache.getOrPut(layoutType.name + layoutName) {
             createCacheLambda(layoutType, layoutName, context)
         }(params).apply {

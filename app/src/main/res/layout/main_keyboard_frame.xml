@@ -76,6 +76,42 @@
             />
     </helium314.keyboard.latin.KeyboardWrapperView>
     <LinearLayout
+        android:id="@+id/ime_footer"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layoutDirection="ltr"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
+
+        <ImageButton
+            android:id="@+id/footer_language"
+            android:layout_width="60dp"
+            android:layout_height="54dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/switch_language"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/sym_keyboard_language_switch_lxx" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/footer_voice"
+            android:layout_width="60dp"
+            android:layout_height="54dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/voice"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/sym_keyboard_voice_rounded" />
+    </LinearLayout>
+
+    <LinearLayout
         android:id="@+id/float_handle_container"
         android:orientation="horizontal"
         android:visibility="gone"

@@ -32,6 +32,9 @@ import helium314.keyboard.keyboard.internal.KeyboardState
 import helium314.keyboard.keyboard.internal.LayoutDirective
 import helium314.keyboard.keyboard.internal.ShiftMode
 import helium314.keyboard.keyboard.internal.keyboard_parser.loadEmojiDefaultVersionsAndPopupSpecs
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.common.ColorType
+import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.CapsMode
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
@@ -145,6 +148,27 @@ class KeyboardSwitcher private constructor() {
         inputView.keyboardView.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled)
         inputView.keyboardView.setKeyboardActionListener(latinIME.mKeyboardActionListener)
         inputView.root.outlineProvider = insetsUpdater
+        val footerLanguage = inputView.mainKeyboardFrame.footerLanguage
+        val footerVoice = inputView.mainKeyboardFrame.footerVoice
+        val colors = Settings.getValues().mColors
+        colors.setColor(footerLanguage, ColorType.KEY_ICON)
+        colors.setColor(footerVoice, ColorType.KEY_ICON)
+        footerLanguage.setOnClickListener {
+            if (richImm.hasMultipleEnabledSubtypesInThisIme(true))
+                latinIME.onCodeInput(KeyCode.LANGUAGE_SWITCH, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+            else
+                richImm.inputMethodManager.showInputMethodPicker()
+        }
+        footerLanguage.setOnLongClickListener {
+            richImm.inputMethodManager.showInputMethodPicker()
+            true
+        }
+        footerVoice.setOnClickListener {
+            if (Settings.getValues().mShowsVoiceInputKey && richImm.isShortcutImeReady)
+                latinIME.onCodeInput(KeyCode.VOICE_INPUT, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+        }
+        updateFooterVoice(Settings.getValues())
+        updateFooterPickerDescription()
 
         prefs.registerOnSharedPreferenceChangeListener(inputView.suggestionStripView)
         PointerTracker.switchTo(inputView.keyboardView)
@@ -225,7 +249,9 @@ class KeyboardSwitcher private constructor() {
         }
         val stripContainer = inputView.stripContainer
         val stripHeight = if (stripContainer.isShown) stripContainer.height else 0
-        var visibleTopY = inputHeight - (if (visibleKeyboardView.isShown) visibleKeyboardView.height else 0) - stripHeight
+        val footer = inputView.mainKeyboardFrame.imeFooter
+        val footerHeight = if (footer.isShown) footer.height else 0
+        var visibleTopY = inputHeight - (if (visibleKeyboardView.isShown) visibleKeyboardView.height else 0) - stripHeight - footerHeight
         if (Settings.getValues().mIsFloatingKeyboard)
             visibleTopY = themeContext.resources.displayMetrics.heightPixels
 
@@ -259,6 +285,26 @@ class KeyboardSwitcher private constructor() {
         outInsets.contentTopInsets = visibleTopY
         outInsets.visibleTopInsets = visibleTopY
         insetsUpdater.setInsets(outInsets, inputView.root)
+    }
+
+    private var platformImeSwitcherRequested = false
+
+    fun onCustomImeSwitcherRequested(visible: Boolean) {
+        platformImeSwitcherRequested = visible
+        updateFooterPickerDescription()
+    }
+
+    private fun updateFooterPickerDescription() {
+        val button = inputView?.mainKeyboardFrame?.footerLanguage ?: return
+        button.contentDescription = button.context.getString(
+            if (platformImeSwitcherRequested) R.string.footer_language_and_ime_picker else R.string.switch_language)
+        button.tooltipText = button.context.getString(R.string.footer_language_and_ime_picker)
+    }
+
+    private fun updateFooterVoice(settings: SettingsValues) {
+        val button = inputView?.mainKeyboardFrame?.footerVoice ?: return
+        button.isEnabled = settings.mShowsVoiceInputKey && richImm.isShortcutImeReady
+        button.alpha = if (button.isEnabled) 1f else 0.35f
     }
 
     private fun hasSuggestionStripView() = Settings.getValues().mToolbarMode != ToolbarMode.HIDDEN && !latinIME.isEmojiSearch
@@ -309,6 +355,8 @@ class KeyboardSwitcher private constructor() {
         inputView.keyboardView.isGone = isGone
         inputView.keyboardFrame.isGone = isGone
         inputView.wrapperView.isGone = Settings.getInstance().readShowToolbarOnly() && toggleState == KeyboardSwitchState.OTHER
+        inputView.mainKeyboardFrame.imeFooter.isVisible = !isGone && inputView.wrapperView.isVisible
+        updateFooterVoice(settingsValues)
         emojiPalettes?.isGone = true
         emojiPalettes?.stopEmojiPalettes()
         inputView.emojiTabStrip.isGone = true
@@ -666,6 +714,7 @@ class KeyboardSwitcher private constructor() {
             inputView.root.setKeyboardTopPadding(newKeyboard.mTopPadding)
             inputView.keyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn)
             inputView.keyboardView.updateShortcutKey(richImm.isShortcutImeReady)
+            updateFooterVoice(currentSettingsValues)
             val subtypeChanged = (oldKeyboard == null) || newKeyboard.mId.subtype != oldKeyboard.mId.subtype
             val languageOnSpacebarFormatType = LanguageOnSpacebarUtils.getLanguageOnSpacebarFormatType(newKeyboard.mId.subtype)
             val hasMultipleEnabledIMEsOrSubtypes = richImm.hasMultipleEnabledIMEsOrSubtypes(true)

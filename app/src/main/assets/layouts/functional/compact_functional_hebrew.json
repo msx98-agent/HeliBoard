@@ -1,0 +1,35 @@
+[
+  [
+    {
+      "type": "placeholder"
+    },
+    {
+      "label": "delete",
+      "width": 0.13
+    }
+  ],
+  [
+    {
+      "type": "placeholder"
+    }
+  ],
+  [
+    {
+      "label": "symbol_alpha",
+      "width": 0.13
+    },
+    {
+      "label": "emoji",
+      "width": 0.12
+    },
+    {
+      "label": "space",
+      "width": -1
+    },
+    {
+      "label": "action",
+      "width": 0.21,
+      "labelFlags": 1073741824
+    }
+  ]
+]
