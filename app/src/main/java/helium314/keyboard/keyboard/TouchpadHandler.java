@@ -14,6 +14,7 @@ public class TouchpadHandler {
 
     private static boolean sTouchpadModeActive = false;
     private boolean mInTouchpadMode = false;
+    private boolean mIsLongPressTrackpad = false;
     private boolean mHasVibrated = false;
     private boolean mIsScrolling = false;
 
@@ -40,7 +41,19 @@ public class TouchpadHandler {
         sTouchpadModeActive = active;
     }
 
+    public void startLongPressTrackpad(int x, int y, KeyboardActionListener listener) {
+        sTouchpadModeActive = true;
+        mIsLongPressTrackpad = true;
+        enableTouchpadMove(x, y, listener);
+        // The hold timer already elapsed. Start cursor movement immediately.
+        mTouchpadActivationTime = SystemClock.elapsedRealtime() - Settings.getValues().mKeyLongpressTimeout;
+        stopHapticRunnable();
+        mHasVibrated = true;
+    }
+
     public void disableTouchpadMode() {
+        sTouchpadModeActive = false;
+        mIsLongPressTrackpad = false;
         if (!mInTouchpadMode) return;
         stopEdgeScrolling();
         stopHapticRunnable();
@@ -60,6 +73,8 @@ public class TouchpadHandler {
             mHasVibrated = false;
             mTouchpadLastX = x;
             mTouchpadLastY = y;
+            mTouchpadAccX = 0;
+            mTouchpadAccY = 0;
             mTouchpadActivationTime = SystemClock.elapsedRealtime();
             mListener.onCustomRequest(KeyboardActionListener.CustomAction.TOUCHPAD_ON);
             SettingsValues sv = Settings.getValues();
@@ -81,7 +96,7 @@ public class TouchpadHandler {
         }
 
         // Edge Scrolling
-        if (sv.mTouchpadEdgeScroll && handleEdgeScrolling(x, y)) {
+        if (!mIsLongPressTrackpad && sv.mTouchpadEdgeScroll && handleEdgeScrolling(x, y)) {
             return;
         }
 
@@ -92,7 +107,11 @@ public class TouchpadHandler {
         mTouchpadLastX = x;
         mTouchpadLastY = y;
 
-        if (Math.abs(deltaX) > Math.abs(deltaY)) {
+        if (mIsLongPressTrackpad) {
+            // Keep fractional movement on both axes, including diagonal movements.
+            mTouchpadAccX += deltaX;
+            mTouchpadAccY += deltaY;
+        } else if (Math.abs(deltaX) > Math.abs(deltaY)) {
             // Horizontal move, X only
             float accFactorX = 1.0f + (Math.abs(deltaX) / TOUCHPAD_ACCELERATION_FACTOR);
             mTouchpadAccX += (int) (deltaX * accFactorX);
@@ -111,6 +130,11 @@ public class TouchpadHandler {
         // 100 -> 10px (Very Fast)
         int sensitivity = Settings.getInstance().getCurrent().mTouchpadSensitivity;
         int moveThreshold = 70 - (int) (sensitivity * 0.6f);
+        if (mIsLongPressTrackpad) {
+            // Density-independent, roughly one cursor step per 14dp at default sensitivity.
+            moveThreshold = Math.max(1, helium314.keyboard.latin.utils.KtxKt.dpToPx(
+                    26 - (int) (sensitivity * 0.24f), android.content.res.Resources.getSystem()));
+        }
 
         // Handle horizontal movement with accumulator
         while (Math.abs(mTouchpadAccX) >= moveThreshold) {

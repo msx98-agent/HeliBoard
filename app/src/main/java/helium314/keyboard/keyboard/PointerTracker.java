@@ -169,6 +169,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private boolean mIsAllowedDraggingFinger;
     // true if a keyswipe gesture is enabled and warranted.
     private boolean mKeySwipeAllowed = false;
+    private boolean mSpaceLongPressTrackpad = false;
     private static boolean sInKeySwipe = false;
 
     // Touchpad mode for cursor control
@@ -766,8 +767,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private boolean isSwiper(final int code) {
         final SettingsValues sv = Settings.getValues();
         return switch (code) {
-            case Constants.CODE_SPACE -> sv.mSpaceSwipeHorizontal != KeyboardActionListener.SwipeAction.NONE
-                    || sv.mSpaceSwipeVertical != KeyboardActionListener.SwipeAction.NONE;
+            case Constants.CODE_SPACE -> true; // hold-to-trackpad is always available
             case KeyCode.DELETE -> sv.mDeleteSwipe > 0;
             default -> false;
         };
@@ -939,6 +939,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void onKeySwipe(final int code, final int x, final int y, final long eventTime) {
+        if (code == Constants.CODE_SPACE && mSpaceLongPressTrackpad) {
+            mTouchpadHandler.enableTouchpadMove(x, y, sListener);
+            return;
+        }
         final SettingsValues sv = Settings.getValues();
         final int fastTypingTimeout = 2 * sv.mKeyLongpressTimeout / 3;
         // we don't want keyswipes to start immediately if the user is fast-typing,
@@ -996,7 +1000,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final Key oldKey = mCurrentKey;
 
         // todo (later): move key swipe stuff to KeyboardActionListener (and finally extend it)
-        if (mKeySwipeAllowed) {
+        if (mKeySwipeAllowed && oldKey != null) {
+            mLastX = x;
+            mLastY = y;
             onKeySwipe(oldKey.getCode(), x, y, eventTime);
             return;
         }
@@ -1106,7 +1112,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             // Touchpad mode
             mTouchpadHandler.disableTouchpadMode();
 
-            if (mInHorizontalSwipe || mInVerticalSwipe) {
+            final boolean heldTrackpad = mSpaceLongPressTrackpad;
+            mSpaceLongPressTrackpad = false;
+            if (heldTrackpad || mInHorizontalSwipe || mInVerticalSwipe) {
                 mInHorizontalSwipe = false;
                 mInVerticalSwipe = false;
                 sListener.onEndSpaceSwipe();
@@ -1162,6 +1170,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
         final int code = key.getCode();
         sListener.onLongPressKey(code);
+        if (code == Constants.CODE_SPACE && mKeySwipeAllowed
+                && !mInHorizontalSwipe && !mInVerticalSwipe) {
+            mSpaceLongPressTrackpad = true;
+            mIsDetectingGesture = false;
+            setReleasedKeyGraphics(key, true);
+            mTouchpadHandler.startLongPressTrackpad(mLastX, mLastY, sListener);
+            return;
+        }
         if (key.hasNoPanelAutoPopupKey()) {
             cancelKeyTracking();
             final int popupKeyCode = key.getPopupKeys()[0].mCode;
@@ -1170,10 +1186,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             sListener.onReleaseKey(popupKeyCode, false);
             return;
         }
-        if (code == KeyCode.LANGUAGE_SWITCH
-                || (code == Constants.CODE_SPACE && key.getPopupKeys() == null && Settings.getValues().mSpaceForLangChange)
-        ) {
-            // Long pressing the space key invokes IME switcher dialog.
+        if (code == KeyCode.LANGUAGE_SWITCH) {
+            // Long pressing the globe key invokes IME switcher dialog.
             if (sListener.onCustomRequest(KeyboardActionListener.CustomAction.SHOW_INPUT_METHOD_PICKER)) {
                 cancelKeyTracking();
                 sListener.onReleaseKey(code, false);
@@ -1219,6 +1233,15 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void onCancelEventInternal() {
+        mTouchpadHandler.disableTouchpadMode();
+        mSpaceLongPressTrackpad = false;
+        if (mKeySwipeAllowed) {
+            mKeySwipeAllowed = false;
+            sInKeySwipe = false;
+            mInHorizontalSwipe = false;
+            mInVerticalSwipe = false;
+            sListener.onEndSpaceSwipe();
+        }
         sTimerProxy.cancelKeyTimersOf(this);
         setReleasedKeyGraphics(mCurrentKey, true);
         resetKeySelectionByDraggingFinger();
@@ -1293,7 +1316,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private int getLongPressTimeout(int code) {
         int longpressTimeout = Settings.getValues().mKeyLongpressTimeout;
         return switch (code) {
-            case Constants.CODE_SPACE, KeyCode.SHIFT, KeyCode.SYMBOL_ALPHA
+            case Constants.CODE_SPACE -> longpressTimeout;
+            case KeyCode.SHIFT, KeyCode.SYMBOL_ALPHA
                 // We use slightly longer timeout for space, shift-lock, and the numpad long-press.
                 -> longpressTimeout * 3 / 2
             ;

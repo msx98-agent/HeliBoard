@@ -164,7 +164,7 @@ class KeyboardSwitcher private constructor() {
             true
         }
         footerVoice.setOnClickListener {
-            if (Settings.getValues().mShowsVoiceInputKey && richImm.isShortcutImeReady)
+            if (Settings.getValues().mShowsVoiceInputKey)
                 latinIME.onCodeInput(KeyCode.VOICE_INPUT, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
         }
         updateFooterVoice(Settings.getValues())
@@ -303,7 +303,7 @@ class KeyboardSwitcher private constructor() {
 
     private fun updateFooterVoice(settings: SettingsValues) {
         val button = inputView?.mainKeyboardFrame?.footerVoice ?: return
-        button.isEnabled = settings.mShowsVoiceInputKey && richImm.isShortcutImeReady
+        button.isEnabled = settings.mShowsVoiceInputKey
         button.alpha = if (button.isEnabled) 1f else 0.35f
     }
 

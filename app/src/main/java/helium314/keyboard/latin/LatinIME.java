@@ -136,6 +136,7 @@ public class LatinIME extends InputMethodService implements
 
     private final boolean mIsHardwareAcceleratedDrawingEnabled;
 
+    private final PersonalVoiceInput mPersonalVoiceInput = new PersonalVoiceInput(this);
     private GestureConsumer mGestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER;
 
     private final ClipboardHistoryManager mClipboardHistoryManager = new ClipboardHistoryManager(this);
@@ -616,6 +617,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        mPersonalVoiceInput.close();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -698,6 +700,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        if (!restarting) mPersonalVoiceInput.close();
         mHandler.onStartInput(editorInfo, restarting);
     }
 
@@ -709,6 +712,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        mPersonalVoiceInput.close();
         StatsUtils.onFinishInputView();
         mHandler.onFinishInputView(finishingInput);
         mStatsUtilsManager.onFinishInputView();
@@ -718,6 +722,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
+        mPersonalVoiceInput.close();
         mHandler.onFinishInput();
         BackgroundGatheringCache.saveOrClear(this);
     }
@@ -941,6 +946,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        mPersonalVoiceInput.close();
         super.onWindowHidden();
         Log.i(TAG, "onWindowHidden");
         closeMainKeyboard();
@@ -1257,7 +1263,14 @@ public class LatinIME extends InputMethodService implements
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
-            mRichImm.switchToShortcutIme(this);
+            if (!mSettings.getCurrent().mShowsVoiceInputKey) return;
+            if (mRichImm.isShortcutImeReady()) {
+                mRichImm.switchToShortcutIme(this);
+            } else {
+                mInputLogic.finishInput();
+                mPersonalVoiceInput.toggle();
+                return;
+            }
         }
         InputTransaction completeInputTransaction =
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
