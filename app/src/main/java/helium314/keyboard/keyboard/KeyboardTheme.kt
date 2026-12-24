@@ -193,13 +193,14 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 THEME_DARKER -> DefaultColors(
                     themeStyle,
                     hasBorders,
-                    ContextCompat.getColor(context, R.color.gesture_trail_color_lxx_dark),
+                    "#607A95".toColorInt(),
                     ContextCompat.getColor(context, R.color.keyboard_background_lxx_dark_border),
                     ContextCompat.getColor(context, R.color.key_background_normal_lxx_dark_border),
                     ContextCompat.getColor(context, R.color.key_background_functional_lxx_dark_border),
                     ContextCompat.getColor(context, R.color.key_background_normal_lxx_dark_border),
                     ContextCompat.getColor(context, R.color.key_text_color_lxx_dark),
                     ContextCompat.getColor(context, R.color.key_hint_letter_color_lxx_dark),
+                    suggestionText = "#C0CAD5".toColorInt(),
                     keyboardBackground = backgroundImage
                 )
                 THEME_BLACK -> DefaultColors(

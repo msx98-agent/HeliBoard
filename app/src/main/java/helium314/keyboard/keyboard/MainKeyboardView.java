@@ -813,15 +813,22 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         paint.setTextAlign(Align.CENTER);
         paint.setTextSize(mLanguageOnSpacebarTextSize);
         final String customText = Settings.getValues().mSpaceBarText;
-        final String spaceText;
-        if (!customText.isEmpty()) {
-            spaceText = customText;
-        } else if (DebugFlags.DEBUG_ENABLED) {
-            final String l = KeyboardSwitcher.getInstance().getLocaleAndConfidenceInfo();
-            spaceText = l != null ? l : layoutLanguageOnSpacebar(paint, keyboard.mId.getSubtype(), width);
+        if (customText.isEmpty()) {
+            String language = keyboard.mId.getLocale().getLanguage();
+            if ("iw".equals(language)) language = "he";
+            final String label = language.toUpperCase(Locale.ROOT);
+            paint.setTextAlign(Align.RIGHT);
+            paint.setTextSize(mLanguageOnSpacebarTextSize * 0.68f);
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setColor(mLanguageOnSpacebarTextColor);
+            paint.setAlpha(mLanguageOnSpacebarAnimAlpha);
+            paint.clearShadowLayer();
+            canvas.drawText(label, width - Math.max(mLanguageOnSpacebarHorizontalMargin, 6),
+                    height - Math.max(paint.descent(), 0) - height * 0.12f, paint);
+            paint.setTextAlign(Align.CENTER);
+            return;
         }
-        else
-            spaceText = layoutLanguageOnSpacebar(paint, keyboard.mId.getSubtype(), width);
+        final String spaceText = customText;
         paint.setTypeface(KeyboardTypeface.resolve(spaceText, Typeface.DEFAULT));
         // Draw language text with shadow
         final float descent = paint.descent();
