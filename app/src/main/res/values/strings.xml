@@ -1328,6 +1328,6 @@ New dictionary:
     <string name="personal_voice_tap_again">Microphone allowed. Tap the keyboard microphone again.</string>
     <string name="personal_voice_listening">Listening…</string>
     <string name="personal_voice_error">Speech recognition failed. Check the device speech service and language.</string>
-    <string name="personal_cursor_snap">Prefer end of word</string>
-    <string name="personal_cursor_snap_summary">When an editor cursor jumps to just before the final letter of a word, gently move it to the end. Tap again or use the spacebar trackpad for exact placement.</string>
+    <string name="personal_cursor_snap">Prefer word boundaries</string>
+    <string name="personal_cursor_snap_summary">When an editor cursor jumps just inside a word, gently move it to the start or end. Tap again or use the spacebar trackpad for exact placement.</string>
 </resources>

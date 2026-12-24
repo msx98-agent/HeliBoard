@@ -5,7 +5,7 @@
     },
     {
       "label": "delete",
-      "width": 0.13
+      "width": 0.125
     }
   ],
   [
@@ -16,11 +16,11 @@
   [
     {
       "label": "symbol_alpha",
-      "width": 0.13
+      "width": 0.125
     },
     {
       "label": "emoji",
-      "width": 0.12
+      "width": 0.125
     },
     {
       "label": "space",
@@ -28,7 +28,7 @@
     },
     {
       "label": "action",
-      "width": 0.21,
+      "width": 0.25,
       "labelFlags": 1073741824
     }
   ]

@@ -88,16 +88,16 @@ object Defaults {
     @JvmField
     val PREF_SPLIT_SPACER_SCALE = Array(4) { DEFAULT_SIZE_SCALE }
     @JvmField
-    val PREF_KEYBOARD_HEIGHT_SCALE = arrayOf(0.88f, DEFAULT_SIZE_SCALE, 0.88f, DEFAULT_SIZE_SCALE)
+    val PREF_KEYBOARD_HEIGHT_SCALE = arrayOf(0.855f, DEFAULT_SIZE_SCALE, 0.855f, DEFAULT_SIZE_SCALE)
     @JvmField
     val PREF_BOTTOM_ROW_SCALE = Array(4) { DEFAULT_SIZE_SCALE }
     @JvmField
     // DEFAULT_SIZE_SCALE for portrait, 0 for landscape (normal and folded)
     val PREF_BOTTOM_PADDING_SCALE = arrayOf(0.25f, 0f, 0.25f, 0f)
     @JvmField
-    val PREF_SIDE_PADDING_SCALE = Array(8) { 0.18f }
+    val PREF_SIDE_PADDING_SCALE = Array(8) { 0.115f }
     @JvmField
-    val PREF_KEY_GAP_SCALE = arrayOf(1.18f, DEFAULT_SIZE_SCALE, 1.18f, DEFAULT_SIZE_SCALE)
+    val PREF_KEY_GAP_SCALE = arrayOf(1.33f, DEFAULT_SIZE_SCALE, 1.33f, DEFAULT_SIZE_SCALE)
     const val PREF_FONT_SCALE = DEFAULT_SIZE_SCALE
     const val PREF_HINT_FONT_SCALE = DEFAULT_SIZE_SCALE
     const val PREF_EMOJI_FONT_SCALE = DEFAULT_SIZE_SCALE

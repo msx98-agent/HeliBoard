@@ -461,7 +461,7 @@ public final class InputLogic {
                 && settingsValues.mInputAttributes.mIsGeneralTextInput
                 && !settingsValues.mIncognitoModeEnabled
                 && SystemClock.uptimeMillis() - mLastKeyTime > 500) {
-            maybeSnapCursorToWordEnd(newSelStart);
+            maybeSnapCursorToWordBoundary(newSelStart);
         }
 
         // The cursor has been moved : we now accept to perform recapitalization
@@ -473,7 +473,7 @@ public final class InputLogic {
         return true;
     }
 
-    private void maybeSnapCursorToWordEnd(int position) {
+    private void maybeSnapCursorToWordBoundary(int position) {
         final InputConnection ic = mLatinIME.getCurrentInputConnection();
         if (ic == null) return;
         final SurroundingText surrounding = ic.getSurroundingText(16, 8, 0);
@@ -481,7 +481,7 @@ public final class InputLogic {
                 || surrounding.getSelectionStart() != surrounding.getSelectionEnd()
                 || surrounding.getOffset() + surrounding.getSelectionStart() != position) return;
         final CharSequence text = surrounding.getText();
-        final int delta = PersonalCursorSnap.deltaToWordEnd(text, surrounding.getSelectionStart());
+        final int delta = PersonalCursorSnap.deltaToWordBoundary(text, surrounding.getSelectionStart());
         if (delta == 0) return;
         setExpectCursorMove();
         mConnection.setSelection(position + delta, position + delta);

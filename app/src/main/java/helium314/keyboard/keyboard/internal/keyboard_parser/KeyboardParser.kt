@@ -179,9 +179,15 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
 
             // re-scale total width, or add spacers (or do nothing if totalWidth is near 1)
             if (totalWidth < 0.9999f) { // add spacers
-                val spacerWidth = (1f - totalWidth) / 2
-                val paramsRow = ArrayList<KeyParams>(functionalKeysLeft + KeyParams.newSpacer(params, spacerWidth) + keys +
-                        KeyParams.newSpacer(params, spacerWidth) + functionalKeysRight)
+                val remainingWidth = 1f - totalWidth
+                // The compact eight-letter Hebrew row starts on the same half-column
+                // as its nine-letter row. Allocate the extra space beside delete.
+                val asymmetricHebrew = params.mId.element.isAlphabet &&
+                    params.mId.subtype.mainLayoutName == "hebrew" && keys.size == 8 &&
+                    functionalKeysLeft.isEmpty() && functionalKeysRight.singleOrNull()?.mCode == KeyCode.DELETE
+                val leftSpacer = remainingWidth * if (asymmetricHebrew) 2f / 3f else 0.5f
+                val paramsRow = ArrayList<KeyParams>(functionalKeysLeft + KeyParams.newSpacer(params, leftSpacer) + keys +
+                        KeyParams.newSpacer(params, remainingWidth - leftSpacer) + functionalKeysRight)
                 keysInRows.add(paramsRow)
             } else {
                 if (totalWidth > 1.0001f) { // re-scale total width
