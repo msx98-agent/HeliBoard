@@ -4,6 +4,7 @@ package helium314.keyboard.latin.database
 import android.content.ClipDescription
 import android.content.ContentValues
 import android.content.Context
+import helium314.keyboard.compat.isUserLocked
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.SystemClock
@@ -275,6 +276,7 @@ class ClipboardDao private constructor(private val db: Database) {
 
         /** Returns the instance or creates a new one. Returns null if instance can't be created (e.g. no access to db due to device being locked) */
         fun getInstance(context: Context): ClipboardDao? {
+            if (isUserLocked(context)) return null
             if (instance == null)
                 try {
                     instance = ClipboardDao(Database.getInstance(context))
