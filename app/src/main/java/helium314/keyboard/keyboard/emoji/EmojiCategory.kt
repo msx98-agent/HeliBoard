@@ -188,7 +188,7 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
         private val TAG = EmojiCategory::class.java.simpleName
         private val defaultCategory = Category.SMILEYS
 
-        private const val MAX_LINE_COUNT_PER_PAGE = 3
+        private const val MAX_LINE_COUNT_PER_PAGE = 4
 
         private fun getCategoryKeyboardMapKey(category: Category, id: Int) =
             ((category.ordinal.toLong()) shl Integer.SIZE) or id.toLong()

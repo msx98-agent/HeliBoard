@@ -13,6 +13,10 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
+import android.widget.TextView;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -227,16 +231,29 @@ public final class EmojiPalettesView extends LinearLayout
         final int width = ResourceUtils.getKeyboardWidth(getContext(), Settings.getValues())
                 + getPaddingLeft() + getPaddingRight();
         final int height = ResourceUtils.getSecondaryKeyboardHeight(res, Settings.getValues())
-                + getPaddingTop() + getPaddingBottom();
+                + getPaddingTop() + getPaddingBottom() + dp(86);
         mEmojiCategoryPageIndicatorView.mWidth = width;
         setMeasuredDimension(width, height);
     }
 
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void styleTab(ImageView view, boolean selected) {
+        mColors.setColor(view, selected ? ColorType.EMOJI_CATEGORY_SELECTED : ColorType.EMOJI_CATEGORY);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(dp(9));
+        shape.setColor(selected ? mColors.get(ColorType.EMOJI_SEARCH_BACKGROUND) : android.graphics.Color.TRANSPARENT);
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(0x287f7f7f), shape, null));
+        view.setSelected(selected);
+    }
+
     private void addTab(LinearLayout host, EmojiCategory.Category category) {
         final ImageView iconView = new ImageView(getContext());
-        mColors.setBackground(iconView, ColorType.STRIP_BACKGROUND);
-        mColors.setColor(iconView, ColorType.EMOJI_CATEGORY);
-        iconView.setScaleType(ImageView.ScaleType.CENTER);
+        styleTab(iconView, false);
+        iconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        iconView.setPadding(dp(5), dp(6), dp(5), dp(6));
         iconView.setImageResource(mEmojiCategory.getCategoryTabIcon(category));
         iconView.setContentDescription(mEmojiCategory.getAccessibilityDescription(category));
         iconView.setTag(category);
@@ -257,12 +274,27 @@ public final class EmojiPalettesView extends LinearLayout
     public void initialize() { // needs to be delayed for access to EmojiTabStrip, which is not a child of this view
         if (initialized) return;
         mEmojiCategory.initialize();
-        mTabStrip = (LinearLayout) KeyboardSwitcher.getInstance().getEmojiTabStrip();
-        if (Settings.getValues().isSecondaryStripVisible()) {
-            for (EmojiCategory.CategoryProperties properties : mEmojiCategory.getShownCategories()) {
-                addTab(mTabStrip, properties.getCategory());
-            }
+        mTabStrip = findViewById(R.id.emoji_categories_bottom);
+        for (EmojiCategory.CategoryProperties properties : mEmojiCategory.getShownCategories()) {
+            addTab(mTabStrip, properties.getCategory());
         }
+        TextView search = findViewById(R.id.emoji_search_launcher);
+        int textColor = mColors.get(ColorType.EMOJI_SEARCH_TEXT);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(dp(12));
+        shape.setColor(mColors.get(ColorType.EMOJI_SEARCH_BACKGROUND));
+        search.setTextColor(textColor);
+        var searchIcon = getContext().getDrawable(R.drawable.sym_keyboard_search_rounded);
+        if (searchIcon != null) {
+            searchIcon = searchIcon.mutate();
+            searchIcon.setTint(textColor);
+            searchIcon.setBounds(0, 0, dp(19), dp(19));
+            search.setCompoundDrawablesRelative(searchIcon, null, null, null);
+            search.setCompoundDrawablePadding(dp(10));
+        }
+        search.setBackground(new RippleDrawable(ColorStateList.valueOf(0x327f7f7f), shape, null));
+        search.setOnClickListener(v -> mKeyboardActionListener.onCodeInput(
+                KeyCode.EMOJI_SEARCH, NOT_A_COORDINATE, NOT_A_COORDINATE, false));
 
         mPager = findViewById(R.id.emoji_pager);
         mPager.setAdapter(new PagerAdapter(mPager));
@@ -338,13 +370,14 @@ public final class EmojiPalettesView extends LinearLayout
 
     @Override
     public String getDescription(String emoji) {
+        if (!Settings.getValues().mShowEmojiDescriptions) return null;
         if (sDictionaryFacilitator == null) {
-            return null;
+            return OfflineEmojiSearch.description(getContext(), EmojiParserKt.getEmojiNeutralVersion(emoji));
         }
 
         var wordProperty = sDictionaryFacilitator.getWordProperty(EmojiParserKt.getEmojiNeutralVersion(emoji));
         if (wordProperty == null || ! wordProperty.mHasShortcuts) {
-            return null;
+            return OfflineEmojiSearch.description(getContext(), EmojiParserKt.getEmojiNeutralVersion(emoji));
         }
 
         return wordProperty.mShortcutTargets.get(0).mWord;
@@ -449,14 +482,14 @@ public final class EmojiPalettesView extends LinearLayout
                                 mEmojiCategory.getCurrentCategory()), ! initial && ! isAnimationsDisabled());
             }
 
-            if (Settings.getValues().isSecondaryStripVisible()) {
+            if (mTabStrip != null) {
                 View old = mTabStrip.findViewWithTag(oldCategory);
                 View current = mTabStrip.findViewWithTag(category);
 
                 if (old instanceof ImageView)
-                    Settings.getValues().mColors.setColor((ImageView) old, ColorType.EMOJI_CATEGORY);
+                    styleTab((ImageView) old, false);
                 if (current instanceof ImageView)
-                    Settings.getValues().mColors.setColor((ImageView) current, ColorType.EMOJI_CATEGORY_SELECTED);
+                    styleTab((ImageView) current, true);
             }
         }
     }

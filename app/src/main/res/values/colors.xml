@@ -32,9 +32,9 @@
     <color name="key_hint_letter_color_lxx_dark">#80FFFFFF</color>
 
     <!-- Color resources for the old LXX_Dark_Border theme, now for THEME_DARKER. -->
-    <color name="keyboard_background_lxx_dark_border">#20262E</color>
-    <color name="key_background_normal_lxx_dark_border">#46505D</color>
-    <color name="key_background_functional_lxx_dark_border">#394552</color>
+    <color name="keyboard_background_lxx_dark_border">#25282B</color>
+    <color name="key_background_normal_lxx_dark_border">#41464C</color>
+    <color name="key_background_functional_lxx_dark_border">#373D43</color>
     <!-- Color resources for the old LXX_Dark_Amoled theme, now for THEME_BLACK. -->
     <color name="background_amoled_black">#000000</color>
     <color name="background_amoled_dark">#1A1A1A</color>

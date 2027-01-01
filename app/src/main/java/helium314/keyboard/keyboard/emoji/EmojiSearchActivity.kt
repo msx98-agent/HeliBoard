@@ -184,9 +184,6 @@ class EmojiSearchActivity : ComponentActivity() {
                                 color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)),
                                 modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically))
                         }
-                        key(emojiPageKeyboardView) {
-                            AndroidView({ emojiPageKeyboardView }, modifier = Modifier.wrapContentHeight().fillMaxWidth())
-                        }
                         val focusRequester = remember { FocusRequester() }
                         var text by remember { mutableStateOf(TextFieldValue(searchText, selection = TextRange(searchText.length))) }
                         val textFieldColors = TextFieldDefaults.colors().copy(
@@ -203,7 +200,7 @@ class EmojiSearchActivity : ComponentActivity() {
                         ) {
                             BasicTextField(
                                 value = text,
-                                modifier = Modifier.fillMaxWidth().heightIn(20.dp, 30.dp).focusRequester(focusRequester),
+                                modifier = Modifier.fillMaxWidth().heightIn(42.dp, 48.dp).focusRequester(focusRequester),
                                 textStyle = TextStyle(fontFamily = fontFamily, textDirection = TextDirection.Content, color = textFieldColors.unfocusedTextColor),
                                 onValueChange = {
                                     text = it
@@ -245,6 +242,9 @@ class EmojiSearchActivity : ComponentActivity() {
                                 )
                             }
                         }
+                        key(emojiPageKeyboardView) {
+                            AndroidView({ emojiPageKeyboardView }, modifier = Modifier.wrapContentHeight().fillMaxWidth())
+                        }
                         LaunchedEffect(Unit) { focusRequester.requestFocus() }
                     }
                 }
@@ -274,7 +274,7 @@ class EmojiSearchActivity : ComponentActivity() {
         pressedKey?.let {
             val emoji = getEmoji(it) ?: return@let
             intent.putExtra(EMOJI_KEY, emoji)
-            RecentEmojis.add(emoji)
+            if (!Settings.getValues().mIncognitoModeEnabled) RecentEmojis.add(emoji)
         }
         sendBroadcast(intent)
         super.onStop()
@@ -290,12 +290,13 @@ class EmojiSearchActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         screenHeight = windowManager.defaultDisplay.height
         Log.d(TAG, "screenHeight: $screenHeight")
-        hintLocales = LocaleList(DictionaryInfoUtils.getLocalesWithEmojiDicts(this).map { Locale(it.toLanguageTag()) })
+        hintLocales = LocaleList((DictionaryInfoUtils.getLocalesWithEmojiDicts(this) + java.util.Locale.ENGLISH)
+            .distinct().map { Locale(it.toLanguageTag()) })
         val keyboardWidth = ResourceUtils.getKeyboardWidth(this, Settings.getValues())
         val layoutSet = KeyboardLayoutSet.Builder(this, null, null).setSubtype(RichInputMethodSubtype.emojiSubtype)
             .setKeyboardGeometry(keyboardWidth, EmojiLayoutParams(resources).emojiKeyboardHeight).build()
         val keyboard = DynamicGridKeyboard.ofRowCount(prefs(), layoutSet.getKeyboard(KeyboardElement.EMOJI_RECENTS),
-            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 1 else 2,
+            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 1 else 3,
             false, keyboardWidth)
         val builder = KeyboardBuilder(this, KeyboardParams())
         builder.load(keyboard.mId)
@@ -324,7 +325,7 @@ class EmojiSearchActivity : ComponentActivity() {
             override fun getDescription(emoji: String): String? = if (Settings.getValues().mShowEmojiDescriptions)
                 dictionaryFacilitator?.getWordProperty(getEmojiNeutralVersion(emoji))?.let {
                     if (it.mHasShortcuts) it.mShortcutTargets[0]?.mWord else null
-                } else null
+                } ?: OfflineEmojiSearch.description(this@EmojiSearchActivity, getEmojiNeutralVersion(emoji)) else null
 
             override fun onRemoveRecentsKey(key: Key?) {}
         })
@@ -337,11 +338,6 @@ class EmojiSearchActivity : ComponentActivity() {
 
     private fun search(text: String) {
         initDictionaryFacilitator(this)
-        if (dictionaryFacilitator == null) {
-            cancel()
-            return
-        }
-
         if (firstSearchDone && text == searchText) {
             return
         }
@@ -355,8 +351,11 @@ class EmojiSearchActivity : ComponentActivity() {
         keyboard.removeAllKeys()
         firstKey = null
         pressedKey = null
-        dictionaryFacilitator!!.getSuggestions(text.splitOnWhitespace()).filter { it.isEmoji }.forEach {
-            val emoji = getEmojiDefaultVersion(it.word)
+        val offline = OfflineEmojiSearch.search(this, text)
+        val dictionary = dictionaryFacilitator?.takeIf { text.isNotBlank() }?.getSuggestions(text.splitOnWhitespace())
+            ?.filter { it.isEmoji }?.map { it.word }.orEmpty()
+        (offline + dictionary).map { getEmojiDefaultVersion(it) }.distinct()
+            .filterNot { SupportedEmojis.isUnsupported(it) }.forEach { emoji ->
             val popupSpec = getEmojiPopupSpec(emoji)
             val keyParams = Key.KeyParams(emoji, emoji.getCode(), if (popupSpec != null) EMOJI_HINT_LABEL else null, popupSpec,
                 Key.LABEL_FLAGS_FONT_NORMAL, keyboardParams)
