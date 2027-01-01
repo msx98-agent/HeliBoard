@@ -1520,9 +1520,50 @@ public class LatinIME extends InputMethodService implements
         feedbackManager.performAudioFeedback(code, hapticEvent);
     }
 
+    private boolean mVolumeUpCursorPressed;
+    private boolean mVolumeDownCursorPressed;
+
+    private boolean moveVolumeCursor(final boolean backward) {
+        final android.view.inputmethod.InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return false;
+        final android.view.inputmethod.SurroundingText surrounding = ic.getSurroundingText(128, 128, 0);
+        if (surrounding == null || surrounding.getOffset() < 0) return false;
+        final int start = surrounding.getSelectionStart();
+        final int end = surrounding.getSelectionEnd();
+        final String text = surrounding.getText().toString();
+        int target;
+        if (start != end) {
+            target = backward ? Math.min(start, end) : Math.max(start, end);
+        } else {
+            final android.icu.text.BreakIterator iterator = android.icu.text.BreakIterator.getCharacterInstance();
+            iterator.setText(text);
+            target = backward ? iterator.preceding(start) : iterator.following(end);
+            if (target == android.icu.text.BreakIterator.DONE) return true;
+        }
+        mInputLogic.setExpectCursorMove();
+        final int absolute = surrounding.getOffset() + target;
+        mInputLogic.mConnection.beginBatchEdit();
+        try {
+            mInputLogic.mConnection.setSelection(absolute, absolute);
+        } finally {
+            mInputLogic.mConnection.endBatchEdit();
+        }
+        return true;
+    }
+
     // Hooks for hardware keyboard
     @Override
     public boolean onKeyDown(final int keyCode, final KeyEvent keyEvent) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            final boolean backward = keyCode == KeyEvent.KEYCODE_VOLUME_UP;
+            final boolean held = backward ? mVolumeUpCursorPressed : mVolumeDownCursorPressed;
+            if (held || (keyEvent.getRepeatCount() == 0 && isInputViewShown() && moveVolumeCursor(backward))) {
+                if (held && isInputViewShown()) moveVolumeCursor(backward);
+                if (backward) mVolumeUpCursorPressed = true;
+                else mVolumeDownCursorPressed = true;
+                return true;
+            }
+        }
         if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
                 || keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
             mInputLogic.setExpectCursorMove();
@@ -1533,6 +1574,14 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public boolean onKeyUp(final int keyCode, final KeyEvent keyEvent) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP && mVolumeUpCursorPressed) {
+            mVolumeUpCursorPressed = false;
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && mVolumeDownCursorPressed) {
+            mVolumeDownCursorPressed = false;
+            return true;
+        }
         if (mKeyboardActionListener.onKeyUp(keyCode, keyEvent))
             return true;
         return super.onKeyUp(keyCode, keyEvent);

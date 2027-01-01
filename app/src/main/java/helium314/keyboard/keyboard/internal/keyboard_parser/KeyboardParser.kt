@@ -61,7 +61,27 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             else -> LayoutType.MAIN
         }
         val baseKeys = LayoutParser.parseLayout(layoutType, params, context)
-        val keysInRows = createRows(baseKeys)
+        val sv = Settings.getValues()
+        val appleGeometry = params.mId.element.isAlphaOrSymbol &&
+            params.mId.subtype.mainLayoutName in setOf("qwerty", "hebrew") &&
+            !params.mId.numberRowEnabled && !sv.mIsFloatingKeyboard && !sv.mOneHandedModeEnabled &&
+            !sv.mIsSplitKeyboardEnabled && !Settings.getInstance().isTablet &&
+            context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        if (appleGeometry) {
+            val w = params.mOccupiedWidth
+            params.mLeftPadding = (w * 0.008f).roundToInt()
+            params.mRightPadding = params.mLeftPadding
+            params.mBaseWidth = w - params.mLeftPadding - params.mRightPadding
+            params.mDefaultKeyWidth = 0.1f
+            params.mDefaultAbsoluteKeyWidth = (params.mBaseWidth * 0.1f).roundToInt()
+            params.mHorizontalGap = (w * 0.015f).roundToInt()
+            params.mVerticalGap = (w * 0.027f).roundToInt()
+            params.mTopPadding = (w * 0.009f).roundToInt()
+            params.mBottomPadding = (w * 0.009f).roundToInt()
+            params.mBaseHeight = params.mOccupiedHeight - params.mTopPadding - params.mBottomPadding + params.mVerticalGap
+            params.mDefaultAbsoluteRowHeight = (params.mDefaultRowHeight * params.mBaseHeight).roundToInt()
+        }
+        val keysInRows = createRows(baseKeys, appleGeometry)
         val heightRescale: Float
         if (params.mId.element.isBottomRow) {
             heightRescale = 4f
@@ -80,7 +100,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         }
         // rescale without changing keyboard height
         if (params.mId.element.takesFunctionalKeys) {
-            val bottomRowScale = Settings.getValues().mBottomRowScale
+            val bottomRowScale = if (appleGeometry) 1f else Settings.getValues().mBottomRowScale
             val otherRowScale = (keysInRows.size - bottomRowScale) / (keysInRows.size - 1)
             keysInRows.forEachIndexed { i, row ->
                 row.forEach { it.mHeight *= if (i == keysInRows.lastIndex) bottomRowScale else otherRowScale }
@@ -90,7 +110,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         return keysInRows
     }
 
-    private fun createRows(baseKeys: MutableList<MutableList<KeyData>>): ArrayList<ArrayList<KeyParams>> {
+    private fun createRows(baseKeys: MutableList<MutableList<KeyData>>, appleGeometry: Boolean): ArrayList<ArrayList<KeyParams>> {
         // add padding for number layouts in landscape mode (maybe do it some other way later)
         val element = params.mId.element
         if (element.isNumberLayout && element != KeyboardElement.NUMPAD
@@ -148,15 +168,43 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                 key.toKeyParams(params, defaultLabelFlags or extraFlags)
             }
         }
-        return setReasonableWidths(baseKeyParams, functionalKeys)
+        return setReasonableWidths(baseKeyParams, functionalKeys, appleGeometry)
     }
 
     /** interprets key width -1, adjusts row size to nicely fit on screen, adds spacers if necessary */
-    private fun setReasonableWidths(bassKeyParams: List<List<KeyParams>>, functionalKeys: List<Pair<List<KeyParams>, List<KeyParams>>>): ArrayList<ArrayList<KeyParams>> {
+    private fun setReasonableWidths(bassKeyParams: List<List<KeyParams>>, functionalKeys: List<Pair<List<KeyParams>, List<KeyParams>>>, appleGeometry: Boolean): ArrayList<ArrayList<KeyParams>> {
         val keysInRows = ArrayList<ArrayList<KeyParams>>()
         // expand width = -1 keys and make sure rows fit on screen, insert spacers if necessary
         bassKeyParams.forEachIndexed { i, keys ->
             val (functionalKeysLeft, functionalKeysRight) = functionalKeys[i]
+            // Screenshot-derived widths are fractions of the usable keyboard width.
+            if (appleGeometry && bassKeyParams.size == 4) {
+                val left = functionalKeysLeft
+                val right = functionalKeysRight
+                val row = ArrayList<KeyParams>()
+                fun add(key: KeyParams, width: Float) { key.mWidth = width; row.add(key) }
+                fun gap(width: Float) { if (width > 0.0001f) row.add(KeyParams.newSpacer(params, width)) }
+                when {
+                    i == 3 && keys.isEmpty() && left.size + right.size == 4 -> {
+                        (left + right).zip(listOf(0.125f, 0.125f, 0.5f, 0.25f)).forEach { (key, width) -> add(key, width) }
+                    }
+                    left.isEmpty() && right.isEmpty() && keys.size in 9..10 -> {
+                        gap((1f - keys.size * 0.1f) / 2)
+                        keys.forEach { add(it, 0.1f) }
+                        gap((1f - keys.size * 0.1f) / 2)
+                    }
+                    keys.size == 8 && left.isEmpty() && right.size == 1 -> {
+                        gap(0.05f); keys.forEach { add(it, 0.1f) }; gap(0.025f); add(right.single(), 0.125f)
+                    }
+                    keys.size == 7 && left.size == 1 && right.size == 1 -> {
+                        add(left.single(), 0.13f); gap(0.02f); keys.forEach { add(it, 0.1f) }; gap(0.02f); add(right.single(), 0.13f)
+                    }
+                    keys.size == 5 && left.size == 1 && right.size == 1 -> {
+                        add(left.single(), 0.13f); gap(0.02f); keys.forEach { add(it, 0.14f) }; gap(0.02f); add(right.single(), 0.13f)
+                    }
+                }
+                if (row.isNotEmpty()) { keysInRows.add(row); return@forEachIndexed }
+            }
             // sum up width, excluding -1 elements (put those in a separate list)
             val varWidthKeys = mutableListOf<KeyParams>()
             var totalWidth = 0f
@@ -205,7 +253,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         // adjust last normal row key widths to be aligned with row above, assuming a reasonably close-to-default alpha / symbol layout
         // like in original layouts, e.g. for nordic and swiss layouts
         val element = params.mId.element
-        if (!element.takesFunctionalKeys || bassKeyParams.size < 3 || bassKeyParams.last().isNotEmpty())
+        if (appleGeometry || !element.takesFunctionalKeys || bassKeyParams.size < 3 || bassKeyParams.last().isNotEmpty())
             return keysInRows
         val lastNormalRow = bassKeyParams[bassKeyParams.lastIndex - 1]
         val rowAboveLast = bassKeyParams[bassKeyParams.lastIndex - 2]
