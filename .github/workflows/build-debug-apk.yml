@@ -1,39 +1,44 @@
-name: Build debug APK
+name: HeliBoard personal APK
 
 on:
+  push:
+    branches: [personal-layout]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up JDK
-        uses: actions/setup-java@v4
         with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
           java-version: '17'
-          distribution: 'temurin'
-
-      - uses: gradle/actions/setup-gradle@v3
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Build with Gradle
-        run: ./gradlew assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: android-actions/setup-android@v3
         with:
-          name: HeliBoard-debug
-          path: app/build/outputs/apk/debug/*-debug*.apk
-
-      - name: Archive reports for failed job
-        uses: actions/upload-artifact@v4
+          packages: 'platform-tools'
+      - name: Install Android SDK packages
+        run: sdkmanager --sdk_root="$ANDROID_HOME" 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;28.0.13004108'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Fetch verified glide decoder and Hebrew dictionary
+        run: python3 tools/fetch-personal-glide.py
+      - name: Build personal APK
+        run: ./gradlew --no-daemon --build-cache :app:assembleDebug
+      - name: Verify and stage APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/*-debug.apk dist/HeliBoard-personal.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose dist/HeliBoard-personal.apk
+          (cd dist && sha256sum HeliBoard-personal.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
         with:
-          name: reports
-          path: '*/build/reports'
-        if: ${{ failure() }}
+          name: HeliBoard-personal
+          path: dist/
+          if-no-files-found: error
