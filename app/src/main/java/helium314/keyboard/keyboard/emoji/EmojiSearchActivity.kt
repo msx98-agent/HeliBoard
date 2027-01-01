@@ -354,7 +354,7 @@ class EmojiSearchActivity : ComponentActivity() {
         val offline = OfflineEmojiSearch.search(this, text)
         val dictionary = dictionaryFacilitator?.takeIf { text.isNotBlank() }?.getSuggestions(text.splitOnWhitespace())
             ?.filter { it.isEmoji }?.map { it.word }.orEmpty()
-        (offline + dictionary).map { getEmojiDefaultVersion(it) }.distinct()
+        (dictionary + offline).map { getEmojiDefaultVersion(it) }.distinct()
             .filterNot { SupportedEmojis.isUnsupported(it) }.forEach { emoji ->
             val popupSpec = getEmojiPopupSpec(emoji)
             val keyParams = Key.KeyParams(emoji, emoji.getCode(), if (popupSpec != null) EMOJI_HINT_LABEL else null, popupSpec,

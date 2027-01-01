@@ -9,6 +9,7 @@ import android.content.Context
 import android.text.TextUtils
 import com.android.inputmethod.latin.utils.BinaryDictionaryUtils
 import helium314.keyboard.latin.common.FileUtils
+import helium314.keyboard.latin.common.LocaleUtils
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.loopOverCodePoints
 import helium314.keyboard.latin.define.DecoderSpecificConstants
@@ -107,12 +108,34 @@ object DictionaryInfoUtils {
 
     @JvmStatic
     fun getLocalesWithEmojiDicts(context: Context): List<Locale> =
-        SubtypeSettings.getEnabledSubtypes(true)
-            .map { it.locale() }.filter { getCachedDictForLocaleAndType(it, Dictionary.TYPE_EMOJI, context) != null }
+        (SubtypeSettings.getEnabledSubtypes(true).map { it.locale() } +
+            getBundledDictionaryLocales(Dictionary.TYPE_EMOJI, context))
+            .distinct().filter {
+                getCachedDictForLocaleAndType(it, Dictionary.TYPE_EMOJI, context) != null ||
+                    getBundledDictionaryFilename(it, Dictionary.TYPE_EMOJI, context) != null
+            }
+
+    fun getBundledDictionaryLocales(type: String, context: Context): List<Locale> =
+        getAssetsDictionaryList(context).orEmpty()
+            .filter { it.startsWith(type + "_") && it.endsWith(".dict") }
+            .map { extractLocaleFromAssetsDictionaryFile(it) }
+
+    fun getBundledDictionaryFilename(locale: Locale, type: String, context: Context): String? =
+        LocaleUtils.getBestMatch(locale, getAssetsDictionaryList(context).orEmpty()
+            .filter { it.startsWith(type + "_") && it.endsWith(".dict") }) {
+            extractLocaleFromAssetsDictionaryFile(it)
+        }
 
     @JvmStatic
     fun getCachedDictForLocaleAndType(locale: Locale, type: String, context: Context): File? =
-        getCachedDictsForLocale(locale, context).firstOrNull { it.name.substringBefore("_") == type }
+        getCachedDictsForLocale(locale, context).filter { it.name.substringBefore("_").substringBefore(".") == type }
+            .sortedBy { !it.name.endsWith(USER_DICTIONARY_SUFFIX) }.firstOrNull()
+
+    /** Imported dictionaries override bundled assets, which are extracted on first use. */
+    @Synchronized
+    fun getOrExtractDictForLocaleAndType(locale: Locale, type: String, context: Context): File? =
+        getCachedDictForLocaleAndType(locale, type, context) ?:
+            getBundledDictionaryFilename(locale, type, context)?.let { extractAssetsDictionary(it, locale, context) }
 
     fun getCachedDictsForLocale(locale: Locale, context: Context) =
         getCacheDirectoryForLocale(locale, context)?.let { File(it).listFiles() }.orEmpty()

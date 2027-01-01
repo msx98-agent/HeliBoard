@@ -56,9 +56,14 @@ android {
         }
 
         androidComponents.onVariants { variant: ApplicationVariant ->
+            // Keep upstream source assets available for development and tests, but ship only
+            // the four personal dictionaries in installable builds.
+            if (variant.buildType != "runTests") {
+                val personalDictionaries = setOf("main_en-US.dict", "main_he.dict", "emoji_en.dict", "emoji_he.dict")
+                variant.androidResources.ignoreAssetsPatterns = file("src/main/assets/dicts").list()
+                    .orEmpty().filter { it.endsWith(".dict") && it !in personalDictionaries }.sorted()
+            }
             if (variant.buildType == "debug") {
-                // got a little too big for GitHub after some dependency upgrades, so we remove the largest dictionary
-                variant.androidResources.ignoreAssetsPatterns = listOf("main_ro.dict")
                 variant.proguardFiles = emptyList()
                 //noinspection ProguardAndroidTxtUsage we intentionally use the "normal" file here
                 variant.proguardFiles.add(project.layout.buildDirectory.file(project.buildFile.parent + "/dontoptimize.pro"))

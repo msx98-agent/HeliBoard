@@ -31,10 +31,15 @@ object DictionaryFactory {
     }
 
     fun createEmojiDictionaryCollection(context: Context, locale: Locale, otherLocales: Collection<Locale>): DictionaryCollection? {
-        val locales = listOf(locale) + otherLocales
-        val dicts = locales.mapNotNull { locale ->
-            DictionaryInfoUtils.getCachedDictForLocaleAndType(locale, Dictionary.TYPE_EMOJI, context)
-                ?.let { getDictionary(it, locale) }
+        val requested = (listOf(locale) + otherLocales).distinct()
+        // Both bundled languages are searchable regardless of the active alphabet.
+        val bundled = DictionaryInfoUtils.getBundledDictionaryLocales(Dictionary.TYPE_EMOJI, context)
+        val locales = requested + bundled.filter { candidate ->
+            requested.none { LocaleUtils.getMatchLevel(it, candidate) >= LocaleUtils.LOCALE_GOOD_MATCH }
+        }
+        val dicts = locales.mapNotNull { dictLocale ->
+            DictionaryInfoUtils.getOrExtractDictForLocaleAndType(dictLocale, Dictionary.TYPE_EMOJI, context)
+                ?.let { getDictionary(it, dictLocale) }
         }
         return if (dicts.isEmpty()) null
         else DictionaryCollection(Dictionary.TYPE_EMOJI, locale, dicts, FloatArray(dicts.size) { 1f })
@@ -58,13 +63,14 @@ object DictionaryFactory {
 
     fun getAvailableDictsForLocale(locale: Locale, context: Context, useEmojiDict: Boolean): Pair<Array<out File>, List<String>> {
         var cachedDicts = DictionaryInfoUtils.getCachedDictsForLocale(locale, context)
-        if (!useEmojiDict) cachedDicts = cachedDicts.filter { it.name.substringBefore("_") != Dictionary.TYPE_EMOJI }.toTypedArray()
+        if (!useEmojiDict) cachedDicts = cachedDicts.filter { it.name.substringBefore("_").substringBefore(".") != Dictionary.TYPE_EMOJI }.toTypedArray()
 
         val nonExtractedDicts = mutableListOf<String>()
         DictionaryInfoUtils.getAssetsDictionaryList(context)
             // file name is <type>_<language tag>.dict
             ?.groupBy { it.substringBefore("_") }
             ?.forEach { (dictType, dicts) ->
+                if (!useEmojiDict && dictType == Dictionary.TYPE_EMOJI) return@forEach
                 if (cachedDicts.any { it.name == "$dictType.dict" })
                     return@forEach // dictionary is already extracted (can't be old because of cleanup on upgrade)
                 val bestMatch = LocaleUtils.getBestMatch(locale, dicts) {
